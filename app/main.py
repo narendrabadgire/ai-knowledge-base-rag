@@ -19,6 +19,7 @@ class QueryRequest(BaseModel):
     question: str
     top_k: int = 5
     history: list[dict] = []
+    source_filter: str | None = None
 
 
 class FeedbackRequest(BaseModel):
@@ -63,7 +64,11 @@ def remove_document(filename: str):
 def ask_question(req: QueryRequest):
     t0 = time.perf_counter()
     search_query = rewrite_query(req.question, req.history)
-    chunks = retrieve_and_rerank(search_query, top_k=req.top_k)
+    chunks = retrieve_and_rerank(
+        search_query,
+        top_k=req.top_k,
+        source_filter=req.source_filter,
+    )
     result = generate_answer(search_query, chunks)
     rewritten = search_query if search_query != req.question else None
     latency_ms = round((time.perf_counter() - t0) * 1000, 1)
@@ -80,7 +85,11 @@ def ask_question(req: QueryRequest):
 def ask_question_stream(req: QueryRequest):
     t0 = time.perf_counter()
     search_query = rewrite_query(req.question, req.history)
-    chunks = retrieve_and_rerank(search_query, top_k=req.top_k)
+    chunks = retrieve_and_rerank(
+        search_query,
+        top_k=req.top_k,
+        source_filter=req.source_filter,
+    )
     rewritten = search_query if search_query != req.question else None
     top_score = chunks[0]["rerank_score"] if chunks else None
 

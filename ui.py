@@ -5,7 +5,7 @@ import requests
 API_URL = "http://127.0.0.1:8000"
 
 st.set_page_config(page_title="AI Knowledge Base", page_icon="📚", layout="wide")
-st.title("📚 AI Knowledge Base & Q&A")
+st.title("AI Knowledge Base & Q&A")
 st.caption("Hybrid RAG (ChromaDB + BM25 + Cross-Encoder) with streaming citations and analytics.")
 
 if "messages" not in st.session_state:
@@ -52,6 +52,9 @@ with st.sidebar:
                 st.rerun()
 
     st.divider()
+    doc_options = ["All Documents"] + [d["filename"] for d in docs]
+    selected_doc = st.selectbox("Ask questions about:", doc_options)
+    source_filter = None if selected_doc == "All Documents" else selected_doc
     top_k = st.slider("Sources to retrieve (Top-K)", min_value=2, max_value=10, value=5)
     if st.button("🗑️ Clear Chat", use_container_width=True):
         st.session_state.messages = []
@@ -106,7 +109,7 @@ if question := st.chat_input("Ask a question about your documents..."):
         def token_generator():
             with requests.post(
                 f"{API_URL}/query/stream",
-                json={"question": question, "top_k": top_k, "history": history_payload},
+                json={"question": question, "top_k": top_k, "history": history_payload,"source_filter": source_filter},
                 stream=True,
             ) as res:
                 for raw_line in res.iter_lines(decode_unicode=True):

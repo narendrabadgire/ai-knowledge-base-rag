@@ -15,17 +15,26 @@ def _load_bm25_corpus() -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
-def retrieve_and_rerank(query: str, initial_k: int = 15, top_k: int = 5) -> list[dict]:
+def retrieve_and_rerank(
+    query: str,
+    initial_k: int = 15,
+    top_k: int = 5,
+    source_filter: str | None = None,
+) -> list[dict]:
     total_docs = collection.count()
     if total_docs == 0:
         return []
 
-    # 1. Dense Vector Search
+    # 1. Dense Vector Search (with optional file filter)
     query_vec = embedder.encode([query]).tolist()
-    dense_res = collection.query(
-        query_embeddings=query_vec,
-        n_results=min(initial_k, total_docs),
-    )
+    query_kwargs = {
+        "query_embeddings": query_vec,
+        "n_results": min(initial_k, total_docs),
+    }
+    if source_filter:
+        query_kwargs["where"] = {"source": source_filter}
+
+    dense_res = collection.query(**query_kwargs)
 
     dense_hits = {}
     if dense_res["ids"] and dense_res["ids"][0]:
@@ -35,8 +44,11 @@ def retrieve_and_rerank(query: str, initial_k: int = 15, top_k: int = 5) -> list
         ):
             dense_hits[cid] = {"id": cid, "text": doc, "metadata": meta, "dense_rank": rank}
 
-    # 2. Sparse BM25 Keyword Search
+    # 2. Sparse BM25 Keyword Search (with optional file filter)
     corpus = _load_bm25_corpus()
+    if source_filter:
+        corpus = [d for d in corpus if d["metadata"]["source"] == source_filter]
+
     bm25_hits = {}
     if corpus:
         tokenized_corpus = [doc["text"].lower().split() for doc in corpus]
@@ -74,5 +86,4 @@ def retrieve_and_rerank(query: str, initial_k: int = 15, top_k: int = 5) -> list
     for doc, score in zip(merged_docs, rerank_scores):
         doc["rerank_score"] = float(score)
 
-    reranked = sorted(merged_docs, key=lambda d: d["rerank_score"], reverse=True)[:top_k]
-    return reranked
+    return sorted(merged_docs, key=lambda d: d["rerank_score"], reverse=True)[:top_k]
