@@ -3,6 +3,7 @@ uvicorn
 python-dotenv
 pydantic-settings
 pymupdf
+python-docx
 chromadb
 rank-bm25
 sentence-transformers
